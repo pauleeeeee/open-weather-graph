@@ -1,10 +1,9 @@
 build/
 node_modules/
-.lock-waf_darwin_build
-.lock-waf_linux_build
-.lock-waf_linux2_build
-_examples
-
-# Dev-only: API key (do not commit)
-api-key.txt
-src/pkjs/api-key-injected.js
+.lock-waf_*
+# Generated from src/config.html at build time
+src/pkjs/config_page.js
+# Emulator screenshots while developing
+/shot*.png
+!/screenshots/
+shots/

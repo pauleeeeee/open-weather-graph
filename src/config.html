@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Weather Graph</title>
+<style>
+  :root {
+    --bg: #0d0f12; --card: #181b20; --line: #272b31; --text: #f2f3f5; --dim: #8b929c;
+    --accent: #ff4f00; --accent-soft: rgba(255, 79, 0, .15);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 96px; }
+  header h1 { font-size: 24px; margin: 4px 0 2px; letter-spacing: -.3px; }
+  header p { margin: 0 0 18px; color: var(--dim); font-size: 14px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--dim);
+       margin: 26px 4px 8px; font-weight: 600; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+         padding: 13px 16px; border-top: 1px solid var(--line); min-height: 50px; }
+  .row:first-child { border-top: 0; }
+  .row .label { flex: 1; }
+  .row .hint { display: block; color: var(--dim); font-size: 13px; }
+  .seg { display: flex; background: #0f1114; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 14px;
+                padding: 7px 10px; border-radius: 8px; white-space: nowrap; }
+  .seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .full { padding: 12px 16px; border-top: 1px solid var(--line); }
+  .full:first-child { border-top: 0; }
+  #watchToggles .row:first-child { border-top: 1px solid var(--line); }
+  select, input[type=search] { width: 100%; font: inherit; color: var(--text); background: #0f1114;
+         border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .results { margin-top: 8px; }
+  .results button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text);
+                    font: inherit; padding: 9px 4px; border-bottom: 1px solid var(--line); }
+  .results button small { color: var(--dim); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .value { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* switches */
+  .sw { position: relative; width: 50px; height: 30px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw span { position: absolute; inset: 0; background: #3a3f47; border-radius: 30px; transition: .2s; }
+  .sw span:before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px;
+                    background: #fff; border-radius: 50%; transition: .2s; }
+  .sw input:checked + span { background: var(--accent); }
+  .sw input:checked + span:before { transform: translateX(20px); }
+  .note { color: var(--dim); font-size: 13px; padding: 0 16px 12px; margin: -4px 0 0; }
+  .actions { display: flex; gap: 10px; margin-top: 26px; }
+  .btn { flex: 1; border: 0; border-radius: 12px; padding: 13px; font: inherit; font-weight: 600;
+         background: var(--card); color: var(--text); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  #save { position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: 528px;
+          margin: 0 auto; display: none; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a2f36;
+           padding: 8px 14px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  a { color: var(--accent); }
+  .hidden { display: none !important; }
+  /* Until the watch answers, show only the header. */
+  body.loading h2, body.loading .card, body.loading .actions, body.loading main > p { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Open Weather Graph</h1>
+    <p id="status">Hourly weather, grown into a small world.</p>
+  </header>
+
+  <h2>Location</h2>
+  <div class="card">
+    <div class="full">
+      <div class="seg" id="locMode">
+        <button data-v="pebble">Pebble app</button><button data-v="gps">GPS</button><button data-v="custom">City</button>
+      </div>
+    </div>
+    <div class="full" id="locPebble">
+      <select id="placeSelect"></select>
+      <div class="hint" id="placeHint" style="margin-top:6px;color:var(--dim);font-size:13px"></div>
+    </div>
+    <div class="full hidden" id="locCustom">
+      <input type="search" id="citySearch" placeholder="Search for a city" autocomplete="off">
+      <div class="results" id="cityResults"></div>
+      <div id="cityChosen" style="margin-top:8px;color:var(--dim);font-size:14px"></div>
+    </div>
+  </div>
+
+  <h2>Forecast</h2>
+  <div class="card">
+    <div class="full" id="horizonRow">
+      <div class="row" style="padding:0 0 6px;border:0;min-height:0">
+        <span class="label">Span of the graph</span><span class="value" id="horizonValue"></span>
+      </div>
+      <input type="range" id="horizon" min="1" max="6" step="1">
+      <div class="hint" id="horizonHint" style="color:var(--dim);font-size:13px"></div>
+    </div>
+    <div class="row"><span class="label">Units<span class="hint">Auto follows the Pebble app’s units</span></span>
+      <div class="seg" id="units"><button data-v="auto">Auto</button><button data-v="F">°F</button><button data-v="C">°C</button></div>
+    </div>
+    <div class="row"><span class="label">Refresh every</span>
+      <div class="seg" id="refresh"><button data-v="15">15m</button><button data-v="30">30m</button><button data-v="60">1h</button></div>
+    </div>
+    <div class="full"><button class="btn" id="refreshNow" style="width:100%">Refresh forecast now</button></div>
+  </div>
+
+  <h2>Look</h2>
+  <div class="card">
+    <div class="full hidden" id="viewRow">
+      <div class="row" style="padding:0 0 8px;border:0;min-height:0"><span class="label">Dial</span></div>
+      <div class="seg" id="view"><button data-v="classic">Classic</button><button data-v="day">One day</button><button data-v="arc">Arc</button></div>
+      <div class="hint" id="viewHint" style="margin-top:6px;color:var(--dim);font-size:13px"></div>
+    </div>
+    <div class="row"><span class="label">Theme<span class="hint">Black ink on white, or white on black</span></span>
+      <div class="seg" id="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+    </div>
+  </div>
+
+  <h2>Weather</h2>
+  <div class="card">
+    <div id="layerToggles"></div>
+    <div class="row" id="cloudStyleRow"><span class="label">Cloud detail<span class="hint" id="cloudStyleHint"></span></span>
+      <div class="seg" id="cloudStyle"><button data-v="simple">Simple</button><button data-v="detailed">Detailed</button></div>
+    </div>
+  </div>
+
+  <h2>Labels</h2>
+  <div class="card">
+    <div id="labelToggles"></div>
+    <p class="note hidden" id="dayNote" style="padding-top:12px">The one-day dial shows a single day, so it has no day names, daily highs &amp; lows or day marks.</p>
+  </div>
+
+  <h2>Clock &amp; status</h2>
+  <div class="card">
+    <div class="row"><span class="label">Date<span class="hint">Auto follows your phone’s language</span></span>
+      <div class="seg" id="dateOrder"><button data-v="auto">Auto</button><button data-v="md">12/28</button><button data-v="dm">28/12</button></div>
+    </div>
+    <div id="watchToggles"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="reset">Reset to defaults</button>
+  </div>
+  <p style="color:var(--dim);font-size:13px;margin-top:22px">
+    Forecast data by <a href="https://open-meteo.com" class="ext">Open-Meteo</a>.
+    Flick your wrist to see the forecast's location and age.
+    <a href="https://github.com/pauleeeeee/open-weather-graph" class="ext">Source on GitHub</a>.
+  </p>
+</main>
+<button class="btn primary" id="save">Save</button>
+<div id="toast"></div>
+
+<script>
+(function () {
+  // Filled in by index.js when this page is opened by an older Pebble app (as a data: URL).
+  var LEGACY = /*__LEGACY_STATE__*/null;
+  var live = typeof Pebble !== 'undefined' && typeof Pebble.sendMessage === 'function';
+
+  var LAYER = { wind: 1, clouds: 2, precip: 4, dayLabels: 8, hilo: 16, moon: 32, battery: 64, daylight: 128,
+                btVibe: 256, leadingZero: 512, nowTemp: 1024, dayMarks: 2048, dailyHilo: 4096,
+                simpleClouds: 16384 };
+  var LAYER_TOGGLES = [
+    ['clouds', 'Clouds', 'Thicker the more of the sky they cover'],
+    ['precip', 'Rain &amp; snow', 'Falls further toward the ground the likelier it is: all the way at 100%'],
+    ['wind', 'Wind', 'A line along the top that shakes harder with the gusts']
+  ];
+  var LABEL_TOGGLES = [
+    ['hilo', 'High &amp; low', 'The warmest and coldest hour on the graph, marked where they happen'],
+    ['dayLabels', 'Day names', 'And a tick at each midnight. Today’s is left out: the date shows it'],
+    ['dailyHilo', 'Daily highs &amp; lows', ''],
+    ['dayMarks', 'Day marks', 'A line through the sky at each midnight']
+  ];
+  var VIEW_HINTS = {
+    classic: 'One lap around the dial is the forecast; the time sits in the middle.',
+    day: 'One lap is today, midnight at the top, with an hour hand. Shows the hours already past too.',
+    arc: 'The forecast runs from 12 o’clock around to 9; the time moves to the top-left corner, leaving the graph more depth.'
+  };
+  var WATCH_TOGGLES = [
+    ['nowTemp', 'Current temperature', ''],
+    ['moon', 'Sun &amp; moon', 'The moon in its phase'],
+    ['battery', 'Battery', ''],
+    ['leadingZero', 'Leading zero', 'Show 09:41 instead of 9:41. 12 or 24 hours follows your watch’s setting'],
+    ['btVibe', 'Vibrate on disconnect', 'Buzz when the phone connection drops']
+  ];
+
+  // Mirrors DEFAULTS in src/pkjs/index.js (without the location), for the legacy page's reset.
+  var DEFAULTS = { units: 'auto', dateOrder: 'auto', horizon: 2, theme: 'light', layers: 3183, refresh: 30, view: 'classic',
+                   location: { mode: 'pebble', id: null, name: '', lat: null, lon: null } };
+
+  var state = null;   // { settings, places, color, round, platform, unit, place, fetched }
+  var S = null;       // working copy of settings
+
+  function $(id) { return document.getElementById(id); }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'show';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.className = ''; }, 1600);
+  }
+
+  // Live: push every change straight to the watch. Legacy: wait for Save.
+  function commit(patch, msg) {
+    for (var k in patch) S[k] = patch[k];
+    render();
+    if (live) {
+      Pebble.sendMessage('pkjs', { type: 'set', settings: patch }).then(function () { if (msg) toast(msg); });
+    }
+  }
+
+  function seg(id, value, onPick) {
+    var el = $(id);
+    Array.prototype.forEach.call(el.querySelectorAll('button'), function (b) {
+      b.className = String(b.getAttribute('data-v')) === String(value) ? 'on' : '';
+      b.onclick = function () { onPick(b.getAttribute('data-v')); };
+    });
+  }
+
+  function toggleRows(containerId, defs, skip) {
+    var el = $(containerId);
+    el.innerHTML = '';
+    defs.forEach(function (d) {
+      if (skip && skip.indexOf(d[0]) >= 0) return;
+      var row = document.createElement('label');
+      row.className = 'row';
+      row.innerHTML = '<span class="label">' + d[1] + (d[2] ? '<span class="hint">' + d[2] + '</span>' : '') +
+        '</span><span class="sw"><input type="checkbox"><span></span></span>';
+      var input = row.querySelector('input');
+      input.checked = (S.layers & LAYER[d[0]]) !== 0;
+      input.onchange = function () {
+        var layers = input.checked ? (S.layers | LAYER[d[0]]) : (S.layers & ~LAYER[d[0]]);
+        commit({ layers: layers });
+      };
+      el.appendChild(row);
+    });
+  }
+
+  function renderLocation() {
+    var L = S.location;
+    seg('locMode', L.mode, function (mode) {
+      var next = { mode: mode, id: L.id, name: L.name, lat: L.lat, lon: L.lon };
+      if (mode === 'custom' && L.lat === null) {
+        S.location = next;  // wait for a city to be picked before telling the watch
+        render();
+        $('citySearch').focus();
+        return;
+      }
+      commit({ location: next }, mode === 'gps' ? 'Using GPS' : mode === 'pebble' ? 'Using Pebble app location' : L.name);
+    });
+    $('locPebble').className = 'full' + (L.mode === 'pebble' ? '' : ' hidden');
+    $('locCustom').className = 'full' + (L.mode === 'custom' ? '' : ' hidden');
+    var sel = $('placeSelect');
+    sel.innerHTML = '';
+    if (!state.places.length) {
+      sel.innerHTML = '<option>Current location</option>';
+      sel.disabled = true;
+      $('placeHint').textContent = 'No weather locations found in the Pebble app, so your phone’s location is used.';
+    } else {
+      sel.disabled = false;
+      // With none picked yet, the first is used.
+      var known = state.places.some(function (p) { return p.id === L.id; });
+      state.places.forEach(function (p, i) {
+        var o = document.createElement('option');
+        o.value = p.id;
+        o.textContent = p.name;
+        if (known ? p.id === L.id : i === 0) o.selected = true;
+        sel.appendChild(o);
+      });
+      $('placeHint').textContent = 'The weather locations you set up in the Pebble app.';
+    }
+    sel.onchange = function () {
+      commit({ location: { mode: 'pebble', id: sel.value, name: '', lat: null, lon: null } }, 'Location changed');
+    };
+    $('cityChosen').textContent = L.mode === 'custom' && L.lat !== null ? 'Showing weather for ' + L.name : '';
+  }
+
+  function render() {
+    renderLocation();
+    var view = state.round && VIEW_HINTS[S.view] ? S.view : 'classic';
+    var oneDay = view === 'day';
+    $('viewRow').className = 'full' + (state.round ? '' : ' hidden');
+    seg('view', view, function (v) {
+      commit({ view: v }, v === 'day' ? 'One-day dial' : v === 'arc' ? 'Arc dial' : 'Classic dial');
+    });
+    $('viewHint').textContent = VIEW_HINTS[view];
+    $('horizonRow').className = 'full' + (oneDay ? ' hidden' : '');
+    $('horizon').value = S.horizon;
+    $('horizonValue').textContent = S.horizon + (S.horizon === 1 ? ' day' : ' days');
+    var hint = !state.round ? 'The width of the screen.' : view === 'arc' ? 'From 12 o’clock around to 9.' :
+      'One lap around the dial.';
+    if (!state.round && S.horizon === 6 && ['aplite', 'basalt', 'diorite', 'flint'].indexOf(state.platform) >= 0) {
+      hint += ' At 6 days, one pixel is one hour.';
+    }
+    $('horizonHint').textContent = hint;
+    seg('units', S.units, function (v) { commit({ units: v }, v === 'auto' ? 'Units from Pebble app' : '°' + v); });
+    seg('refresh', S.refresh, function (v) { commit({ refresh: parseInt(v, 10) }); });
+    seg('dateOrder', S.dateOrder || 'auto', function (v) { commit({ dateOrder: v }); });
+    LABEL_TOGGLES[2][2] = state.round ? 'Each day’s forecast high/low, beside its name on the rim' :
+      'Each day’s forecast high/low: on the graph over its name, or in the name’s place when names are off';
+    WATCH_TOGGLES[1][2] = state.round ? 'On the rim where they are in the sky, facing north; the moon in its phase' :
+      'The moon in its phase, by the date';
+    seg('theme', S.theme === 'dark' || S.theme === 'night' ? 'dark' : 'light', function (v) { commit({ theme: v }, v === 'dark' ? 'Dark' : 'Light'); });
+    toggleRows('layerToggles', LAYER_TOGGLES);
+    var simple = (S.layers & LAYER.simpleClouds) !== 0;
+    $('cloudStyleRow').className = 'row' + (S.layers & LAYER.clouds ? '' : ' hidden');
+    $('cloudStyleHint').textContent = simple ? 'Total cover, as one cloud' : 'Low, mid-level and high cloud, each in its place';
+    seg('cloudStyle', simple ? 'simple' : 'detailed', function (v) {
+      commit({ layers: v === 'simple' ? (S.layers | LAYER.simpleClouds) : (S.layers & ~LAYER.simpleClouds) });
+    });
+    toggleRows('labelToggles', LABEL_TOGGLES, oneDay ? ['dayLabels', 'dailyHilo', 'dayMarks'] : null);
+    $('dayNote').className = 'note' + (oneDay ? '' : ' hidden');
+    toggleRows('watchToggles', WATCH_TOGGLES);
+    var status = $('status');
+    if (state.fetched) {
+      var mins = Math.round((Date.now() - state.fetched) / 60000);
+      status.textContent = (state.place ? state.place + ' · ' : '') + 'updated ' +
+        (mins < 1 ? 'just now' : mins < 60 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago');
+    }
+  }
+
+  $('horizon').oninput = function () {
+    S.horizon = parseInt(this.value, 10);
+    $('horizonValue').textContent = S.horizon + (S.horizon === 1 ? ' day' : ' days');
+  };
+  $('horizon').onchange = function () { commit({ horizon: parseInt(this.value, 10) }); };
+
+  // City search runs right here in the page (geocoding-api.open-meteo.com is a declared domain).
+  var searchTimer = null;
+  $('citySearch').oninput = function () {
+    var q = this.value.trim();
+    clearTimeout(searchTimer);
+    if (q.length < 2) { $('cityResults').innerHTML = ''; return; }
+    searchTimer = setTimeout(function () {
+      fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=' + encodeURIComponent(q))
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var box = $('cityResults');
+          box.innerHTML = '';
+          (j.results || []).forEach(function (c) {
+            var b = document.createElement('button');
+            var where = [c.admin1, c.country].filter(Boolean).join(', ');
+            var small = document.createElement('small');
+            small.textContent = where;
+            b.appendChild(document.createTextNode(c.name + ' '));
+            b.appendChild(small);
+            b.onclick = function () {
+              box.innerHTML = '';
+              $('citySearch').value = '';
+              commit({ location: { mode: 'custom', id: null, name: c.name, lat: c.latitude, lon: c.longitude } }, c.name);
+            };
+            box.appendChild(b);
+          });
+          if (!j.results) box.innerHTML = '<div style="color:var(--dim);padding:8px 4px">No matches</div>';
+        })
+        .catch(function () { $('cityResults').innerHTML = '<div style="color:var(--dim);padding:8px 4px">Search unavailable</div>'; });
+    }, 300);
+  };
+
+  $('reset').onclick = function () {
+    if (!live) {
+      var keep = S.location;
+      S = JSON.parse(JSON.stringify(DEFAULTS));
+      S.location = keep;
+      render();
+      return toast('Defaults restored: Save to keep them');
+    }
+    Pebble.sendMessage('pkjs', { type: 'reset' }).then(function (r) {
+      if (r && r.settings) start(r);
+      toast('Defaults restored');
+    });
+  };
+
+  $('refreshNow').onclick = function () {
+    if (live) Pebble.sendMessage('pkjs', { type: 'refresh' }).then(function () { toast('Refreshing'); });
+    else toast('Save, then the watch refreshes');
+  };
+
+  // Links leave the settings page through the phone, so the user sees where they are going.
+  Array.prototype.forEach.call(document.querySelectorAll('a.ext'), function (a) {
+    a.onclick = function (e) {
+      if (live && Pebble.openUrl) { e.preventDefault(); Pebble.openUrl(a.href); }
+    };
+  });
+
+  function start(st) {
+    state = st;
+    S = JSON.parse(JSON.stringify(st.settings));
+    document.body.className = '';
+    render();
+  }
+
+  if (live) {
+    // Ask the watchface's script for its settings until it answers. Don't rely on the 'ready'
+    // event alone: it can fire before this script runs, and the page would wait forever.
+    var started = false, tries = 0;
+    document.body.className = 'loading';
+    $('status').textContent = 'Connecting to your watch…';
+    var ask = function () {
+      if (started) return;
+      Pebble.sendMessage('pkjs', { type: 'get' }).then(function (r) {
+        if (started || !r || !r.settings) return;
+        started = true;
+        start(r);
+      }, function () {});
+    };
+    Pebble.addEventListener('ready', function (e) {
+      if (!e || !e.target || e.target === 'pkjs') ask();
+    });
+    ask();
+    var timer = setInterval(function () {
+      if (started) return clearInterval(timer);
+      tries++;
+      ask();
+      // A page opened before the watchface's script was running can't reach it: reload once.
+      if (tries === 4 && !sessionStorage.getItem('owgReloaded')) {
+        sessionStorage.setItem('owgReloaded', '1');
+        location.reload();
+      }
+      if (tries >= 12) {
+        clearInterval(timer);
+        $('status').textContent = 'Could not reach the watchface. Make sure it is the active face, then reopen settings.';
+      }
+    }, 1000);
+  } else {
+    // Older phone apps (or a desktop browser preview): edit locally, return everything on Save.
+    var demo = { settings: JSON.parse(JSON.stringify(DEFAULTS)),
+                 places: [], color: true, round: true, platform: 'gabbro', unit: 'F', place: '', fetched: 0 };
+    start(LEGACY || demo);
+    $('save').style.display = 'block';
+    $('save').onclick = function () {
+      var m = /[?&]return_to=([^&]+)/.exec(location.search);
+      var returnTo = m ? decodeURIComponent(m[1]) : 'pebblejs://close#';
+      location.href = returnTo + encodeURIComponent(JSON.stringify(S));
+    };
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,66 +1,92 @@
 {
   "name": "open-weather-graph",
-  "author": "swansswansswansswanssosoft",
-  "version": "1.7",
+  "author": "pauleeeeee",
+  "version": "2.0.0",
   "keywords": [
     "pebble-app"
   ],
   "private": true,
-  "scripts": {
-    "inject-api-key": "node scripts/inject-api-key.js",
-    "postinstall": "node scripts/inject-api-key.js && node scripts/patch-clay.js"
-  },
-  "dependencies": {
-    "message-queue-pebble": "^1.0.0",
-    "pebble-battery-bar": "^1.0.10",
-    "pebble-bluetooth-icon": "^1.0.8",
-    "pebble-clay": "^1.0.4",
-    "pebble-moon-layer": "^1.2.1"
-  },
+  "dependencies": {},
   "pebble": {
     "displayName": "Open Weather Graph",
-    "capabilities": [
-      "geolocation",
-      "configurable"
-    ],
     "uuid": "24c4e9b1-dc28-48ad-be60-67edcf780d55",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
       "aplite",
       "basalt",
-      "diorite"
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
     ],
     "watchapp": {
       "watchface": true
     },
-    "messageKeys": {
-      "APIkey": 1,
-      "APIchoice": 2,
-      "GraphTemperature": 100,
-      "GraphCloudCover": 101,
-      "GraphPrecipType": 102,
-      "GraphPrecipProb": 103,
-      "GraphHumidity": 104,
-      "GraphPressure": 105,
-      "GraphWindSpeed": 106,
-      "DailyHighs": 110,
-      "DailyLows": 111,
-      "DayMarkers": 112,
-      "DaysOfTheWeek": 113,
-      "CurrentTemperature": 114,
-      "GetWeather": 115,
-      "HorizonDays": 116
-    },
+    "capabilities": [
+      "location",
+      "configurable"
+    ],
+    "configPage": "src/config.html",
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To get the forecast where you are",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To download the 6-day hourly forecast",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "geocoding-api.open-meteo.com"
+          ]
+        },
+        "reason": "To search for a city in settings",
+        "required": false
+      }
+    ],
+    "messageKeys": [
+      "REQUEST",
+      "WX_START",
+      "WX_FETCHED",
+      "WX_DAY0",
+      "WX_NOW",
+      "WX_UNIT",
+      "WX_SOUTH",
+      "WX_TEMP",
+      "WX_CLOUD_LO",
+      "WX_POP",
+      "WX_PTYPE",
+      "WX_GUST",
+      "WX_HI",
+      "WX_LO",
+      "WX_SUN",
+      "WX_PLACE",
+      "WX_STATUS",
+      "CFG_HORIZON",
+      "CFG_THEME",
+      "CFG_LAYERS",
+      "CFG_REFRESH",
+      "WX_CLOUD_MID",
+      "WX_CLOUD_HI",
+      "WX_TEMP_BASE",
+      "WX_TEMP_Q",
+      "WX_UTC_OFF",
+      "CFG_VIEW"
+    ],
     "resources": {
-      "media": [
-        {
-          "file": "fonts/type_writer.ttf",
-          "name": "FONT_TYPE_WRITER_8",
-          "targetPlatforms": null,
-          "type": "font"
-        }
-      ]
+      "media": []
     }
   }
 }
