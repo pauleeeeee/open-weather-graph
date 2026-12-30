@@ -26,6 +26,9 @@ This face deliberately departs from parts of the official language. These rules 
 - **Hide forecast noise:** cloud under 10%, rain from a clear sky.
 - **Paul's original techniques over borrowed ones:** the oscillating wind line (not a gust band
   like another developer's face), precipitation shown by how far it falls (not by density).
+- **Calm contrast.** Inversion is for the round core and the arc's hub only. A solid ink panel behind
+  the arc's top-left quarter was tried (2026-12-30) and was too jarring; the quarter stays paper,
+  its type a few px clear of the graph's 12 and 9 o'clock edges.
 - **No motion** until the drawing is settled.
 - Data labels win space; decoration (day names) only goes where it doesn't cover them. One high and
   one low for the whole graph, each shown once.
